@@ -81669,7 +81669,7 @@ Duduk di kursi untuk mulai!]]></string>
 			<bool name="BanningEnabled">true</bool>
 			<bool name="CharacterAutoLoads">true</bool>
 			<int name="MaxPlayersInternal">12</int>
-			<int name="PreferredPlayersInternal">0</int>
+			<int name="PreferredPlayersInternal">1</int>
 			<float name="RespawnTime">5</float>
 			<bool name="UseStrafingAnimations">false</bool>
 			<BinaryString name="AttributesSerialize"></BinaryString>
@@ -82085,6 +82085,7 @@ local TweenService = game:GetService("TweenService")
 local GuiService = game:GetService("GuiService")
 local Suara = require(script.Parent:WaitForChild("Suara"))
 local Efek = require(script.Parent:WaitForChild("Efek"))
+local Kemajuanku = require(script.Parent:WaitForChild("Kemajuanku"))
 local pemain = Players.LocalPlayer
 
 local TINTA = Color3.fromRGB(38, 40, 66)
@@ -82166,6 +82167,14 @@ musikBtn.Activated:Connect(function()
 	musikBtn.Text = if Suara.gantiMusik() then "Musik: Nyala" else "Musik: Mati"
 end)
 
+local misiBtn = tombol("Misi", "", 0, 0, 0, 0, HIJAU, 18, gui)
+misiBtn.Position = UDim2.fromOffset(10, 100)
+misiBtn.Size = UDim2.fromOffset(180, 40)
+Kemajuanku.pasangMisi(misiBtn, guiPanel)
+local batangAtas = Kemajuanku.batangPangkat("Pangkat", UDim2.new(0.5, 0, 0, 8), UDim2.fromOffset(330, 32), gui)
+batangAtas.AnchorPoint = Vector2.new(0.5, 0)
+Kemajuanku.batangLayar = batangAtas
+
 local panel = Instance.new("Frame")
 atur(panel, "Panel", 0.5, 0.5, 0.94, 0.95, guiPanel)
 panel.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -82208,8 +82217,9 @@ end
 local info = Instance.new("Frame")
 atur(info, "Info", 0, 0, 1, 1, panel)
 info.BackgroundTransparency = 1
-local judul = teks("Judul", "", 0.1, 0.18, 0.8, 0.22, 90, info)
-local rincian = teks("Rincian", "", 0.1, 0.42, 0.8, 0.22, 44, info)
+local judul = teks("Judul", "", 0.1, 0.14, 0.8, 0.22, 90, info)
+local rincian = teks("Rincian", "", 0.1, 0.38, 0.8, 0.2, 44, info)
+local batangHasil = Kemajuanku.batangPangkat("Pangkat", UDim2.fromScale(0.15, 0.575), UDim2.fromScale(0.7, 0.08), info)
 local lagi = tombol("MainLagi", "Main lagi", 0.25, 0.67, 0.24, 0.15, HIJAU, 30, info)
 local pergi = tombol("Berdiri", "Berdiri", 0.51, 0.67, 0.24, 0.15, ABU, 30, info)
 
@@ -82220,6 +82230,9 @@ minimal(paletInfo, 160, 38)
 panel:GetPropertyChangedSignal("Visible"):Connect(function()
 	paletBtn.Visible = not panel.Visible
 	musikBtn.Visible = not panel.Visible
+	misiBtn.Visible = not panel.Visible
+	batangAtas.Visible = not panel.Visible
+	Kemajuanku.tutupMisi()
 	-- Joystick dan tombol lompat disembunyikan supaya tidak menghalangi jawaban
 	GuiService.TouchControlsEnabled = not panel.Visible
 	if panel.Visible then
@@ -82267,7 +82280,11 @@ local function aktifkan(boleh: boolean)
 	end
 end
 
+local modeLagi = "MainLagi"
 local function tampilInfo(j: string, r: string, warna: Color3, tombolLagi: boolean)
+	modeLagi = "MainLagi"
+	lagi.Text = "Main lagi"
+	batangHasil.Visible = tombolLagi
 	panel.Visible = true
 	main.Visible = false
 	info.Visible = true
@@ -82283,15 +82300,28 @@ local function tulisSkor(d: any)
 	skor.Text = if d.skorLawan then `Kamu {d.skor}  -  {d.skorLawan} Lawan` else `Benar: {d.skor}`
 end
 
-local function tulisPesan(isi: string, warna: Color3)
+local skalaPesan = Instance.new("UIScale")
+skalaPesan.Parent = pesan
+local function tulisPesan(isi: string, warna: Color3, lonjak: boolean?)
 	pesan.Text = isi
 	pesan.TextColor3 = warna
+	if lonjak then
+		skalaPesan.Scale = 1.3
+		TweenService:Create(skalaPesan, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	end
 end
 
 local terima: { [string]: (any) -> () } = {}
 
-function terima.Menunggu()
-	tampilInfo("Menunggu lawan...", "Ajak teman duduk di kursi seberang,\natau pindah ke meja SOLO.", TINTA, false)
+function terima.Menunggu(d)
+	if d.sibuk then
+		tampilInfo("Sebentar ya...", "Lawanmu sedang menyelesaikan duel.", TINTA, false)
+		return
+	end
+	tampilInfo("Menunggu lawan...", "Ajak teman duduk di kursi seberang,\natau latihan dulu melawan robot.", TINTA, true)
+	batangHasil.Visible = false
+	modeLagi = "LawanRobot"
+	lagi.Text = "Lawan robot"
 end
 
 function terima.Hitung(d)
@@ -82347,7 +82377,8 @@ end
 
 function terima.HasilRonde(d)
 	aktifkan(false)
-	Suara.main(if d.benar then "benar" else "salah")
+	local combo = d.combo or 0
+	Suara.main(if d.benar then "benar" else "salah", 1 + math.min(combo, 10) * 0.06)
 	if d.batas then
 		batas = d.batas
 	else
@@ -82360,8 +82391,11 @@ function terima.HasilRonde(d)
 			btn.BackgroundTransparency = 0
 		end
 	end
-	if d.benar then
-		tulisPesan("Benar!", HIJAU)
+	if d.benar and combo >= 2 then
+		local hadiah = if d.tambahWaktu > 0 then `+{d.tambahWaktu} detik!` else `+{d.iq} IQ`
+		tulisPesan(`Combo x{combo}  {hadiah}`, if combo >= Config.Combo.PerBonus then Color3.fromRGB(214, 110, 20) else HIJAU, true)
+	elseif d.benar then
+		tulisPesan("Benar!", HIJAU, true)
 	elseif d.seri then
 		tulisPesan("Waktu habis", MERAH)
 	elseif d.skorLawan then
@@ -82381,7 +82415,15 @@ function terima.Selesai(d)
 		Suara.main("kalah")
 	end
 	if d.mode == "Solo" then
-		tampilInfo("Waktu habis!", `Jawaban benar: {d.skor}\n+{d.iq} IQ`, BIRU, true)
+		local ringkas = `Benar: {d.skor}   Combo terbaik: {d.combo}   +{d.iq} IQ`
+		local rekor = d.rekor or 0
+		if d.rekor and d.skor > rekor then
+			tampilInfo("Rekor baru!", `{ringkas}\n{if rekor > 0 then `Rekor lama: {rekor}` else "Ini rekor pertamamu"}`, HIJAU, true)
+		else
+			local kurang = rekor - d.skor
+			local banding = if rekor == 0 then "" elseif kurang == 0 then "\nSama dengan rekormu!" else `\nRekormu {rekor}, kurang {kurang} lagi`
+			tampilInfo("Waktu habis!", ringkas .. banding, BIRU, true)
+		end
 	elseif d.kabur then
 		tampilInfo("Kamu menang!", `Lawan meninggalkan meja\n+{d.iq} IQ`, HIJAU, true)
 	elseif d.seri then
@@ -82436,7 +82478,7 @@ end
 konteks.Parent = ReplicatedStorage
 
 lagi.Activated:Connect(function()
-	Remotes.MainLagi:FireServer()
+	Remotes[modeLagi]:FireServer()
 end)
 for _, t in { keluar, pergi } do
 	t.Activated:Connect(function()
@@ -82534,8 +82576,10 @@ local function aturMusik()
 	TweenService:Create(pemutar.musik, TweenInfo.new(0.5), { Volume = target }):Play()
 end
 
-function Suara.main(nama: string)
+-- nada: pengali kecepatan, dipakai supaya bunyi benar makin tinggi saat combo
+function Suara.main(nama: string, nada: number?)
 	local p = pemutar[nama]
+	p.PlaybackSpeed = DAFTAR[nama].cepat * (nada or 1)
 	p.TimePosition = 0
 	p:Play()
 end
@@ -82672,6 +82716,275 @@ return Efek
 					<int64 name="SourceAssetId">-1</int64>
 					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
 					<UniqueId name="UniqueId">66f729e0ac09767a0b41d80900003028</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="ModuleScript" referent="RBX441842fa84e443b09954ce10b408601e">
+				<Properties>
+					<Content name="LinkedSource"><null></null></Content>
+					<ProtectedString name="Source"><![CDATA[--!strict
+-- Batang pangkat, daftar misi, dan pemberitahuan. Angkanya dikirim server lewat remote Kabar.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Kemajuan = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Kemajuan"))
+local Suara = require(script.Parent:WaitForChild("Suara"))
+local Efek = require(script.Parent:WaitForChild("Efek"))
+
+local TINTA = Color3.fromRGB(38, 40, 66)
+local KERTAS = Color3.fromRGB(250, 246, 236)
+local HIJAU = Color3.fromRGB(47, 158, 88)
+local EMAS = Color3.fromRGB(255, 206, 70)
+local PUTIH = Color3.new(1, 1, 1)
+
+local Kemajuanku = {}
+local profil = { iq = 0, rekor = 0, hari = Kemajuan.hari(), maju = {} :: { [string]: number }, selesai = {} :: { [string]: boolean } }
+
+local function sudut(induk: Instance, u: UDim)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = u
+	c.Parent = induk
+end
+
+local function label(nama: string, posisi: UDim2, ukuran: UDim2, maks: number, warna: Color3, induk: Instance): TextLabel
+	local t = Instance.new("TextLabel")
+	t.Name = nama
+	t.Position = posisi
+	t.Size = ukuran
+	t.BackgroundTransparency = 1
+	t.Text = ""
+	t.TextColor3 = warna
+	t.Font = Enum.Font.FredokaOne
+	t.TextScaled = true
+	local batas = Instance.new("UITextSizeConstraint")
+	batas.MaxTextSize = maks
+	batas.Parent = t
+	t.Parent = induk
+	return t
+end
+
+-- Batang pangkat bisa dipasang di beberapa tempat dan semuanya ikut berubah
+local batang: { (iq: number) -> () } = {}
+function Kemajuanku.batangPangkat(nama: string, posisi: UDim2, ukuran: UDim2, induk: Instance): Frame
+	local latar = Instance.new("Frame")
+	latar.Name = nama
+	latar.Position = posisi
+	latar.Size = ukuran
+	latar.BackgroundColor3 = TINTA
+	latar.BorderSizePixel = 0
+	latar.ClipsDescendants = true
+	sudut(latar, UDim.new(0.35, 0))
+	local isi = Instance.new("Frame")
+	isi.Name = "Isi"
+	isi.Size = UDim2.fromScale(0, 1)
+	isi.BorderSizePixel = 0
+	sudut(isi, UDim.new(0.35, 0))
+	isi.Parent = latar
+	local t = label("Teks", UDim2.fromScale(0.04, 0.14), UDim2.fromScale(0.92, 0.72), 20, PUTIH, latar)
+	local garis = Instance.new("UIStroke")
+	garis.Color = TINTA
+	garis.Thickness = 1.5
+	garis.Parent = t
+	local function segarkan(iq: number)
+		local i = Kemajuan.pangkat(iq)
+		local kini, lanjut = Kemajuan.Pangkat[i], Kemajuan.Pangkat[i + 1]
+		isi.BackgroundColor3 = kini.warna
+		local bagian = if lanjut then (iq - kini.iq) / (lanjut.iq - kini.iq) else 1
+		TweenService:Create(isi, TweenInfo.new(0.6, Enum.EasingStyle.Quad), { Size = UDim2.fromScale(bagian, 1) }):Play()
+		t.Text = if lanjut then `{kini.nama}: {lanjut.iq - iq} IQ lagi ke {lanjut.nama}` else `{kini.nama}: {iq} IQ`
+	end
+	table.insert(batang, segarkan)
+	segarkan(profil.iq)
+	latar.Parent = induk
+	return latar
+end
+
+-- Daftar misi
+local baris: { { teks: TextLabel, angka: TextLabel, isi: Frame } } = {}
+local tombolMisi: TextButton? = nil
+local panelMisi: Frame
+
+local function segarkanMisi()
+	local beres = 0
+	for i, m in Kemajuan.misi(profil.hari) do
+		local selesai = profil.selesai[m.kunci] == true
+		local n = if selesai then m.target else math.min(profil.maju[m.kunci] or 0, m.target)
+		if selesai then
+			beres += 1
+		end
+		local b = baris[i]
+		if b then
+			b.teks.Text = m.teks
+			b.angka.Text = if selesai then "Selesai!" else `{n}/{m.target}   +{m.iq} IQ`
+			b.angka.TextColor3 = if selesai then HIJAU else TINTA
+			b.isi.Size = UDim2.fromScale(n / m.target, 1)
+		end
+	end
+	if tombolMisi then
+		tombolMisi.Text = `Misi hari ini: {beres}/3`
+	end
+end
+
+function Kemajuanku.pasangMisi(btn: TextButton, induk: Instance)
+	tombolMisi = btn
+	panelMisi = Instance.new("Frame")
+	panelMisi.Name = "Misi"
+	panelMisi.AnchorPoint = Vector2.new(0.5, 0.5)
+	panelMisi.Position = UDim2.fromScale(0.5, 0.5)
+	panelMisi.Size = UDim2.fromScale(0.9, 0.85)
+	panelMisi.BackgroundColor3 = KERTAS
+	panelMisi.BorderSizePixel = 0
+	panelMisi.Visible = false
+	sudut(panelMisi, UDim.new(0.06, 0))
+	local rasio = Instance.new("UIAspectRatioConstraint")
+	rasio.AspectRatio = 1.5
+	rasio.Parent = panelMisi
+	local maks = Instance.new("UISizeConstraint")
+	maks.MaxSize = Vector2.new(600, 400)
+	maks.Parent = panelMisi
+	local judul = label("Judul", UDim2.fromScale(0.06, 0.05), UDim2.fromScale(0.7, 0.13), 40, TINTA, panelMisi)
+	judul.Text = "Misi hari ini"
+	judul.TextXAlignment = Enum.TextXAlignment.Left
+	for i = 1, 3 do
+		local y = 0.24 + (i - 1) * 0.215
+		local teks = label("Teks" .. i, UDim2.fromScale(0.06, y), UDim2.fromScale(0.54, 0.09), 24, TINTA, panelMisi)
+		teks.TextXAlignment = Enum.TextXAlignment.Left
+		local angka = label("Angka" .. i, UDim2.fromScale(0.62, y), UDim2.fromScale(0.32, 0.09), 24, TINTA, panelMisi)
+		angka.TextXAlignment = Enum.TextXAlignment.Right
+		local latar = Instance.new("Frame")
+		latar.Position = UDim2.fromScale(0.06, y + 0.105)
+		latar.Size = UDim2.fromScale(0.88, 0.045)
+		latar.BackgroundColor3 = Color3.fromRGB(222, 216, 200)
+		latar.BorderSizePixel = 0
+		sudut(latar, UDim.new(0.5, 0))
+		local isi = Instance.new("Frame")
+		isi.BackgroundColor3 = HIJAU
+		isi.BorderSizePixel = 0
+		sudut(isi, UDim.new(0.5, 0))
+		isi.Parent = latar
+		latar.Parent = panelMisi
+		baris[i] = { teks = teks, angka = angka, isi = isi }
+	end
+	local kaki = label("Kaki", UDim2.fromScale(0.06, 0.88), UDim2.fromScale(0.88, 0.07), 18, Color3.fromRGB(120, 122, 140), panelMisi)
+	kaki.Text = "Misi baru setiap hari pukul 00.00 WIB"
+	local tutup = Instance.new("TextButton")
+	tutup.Name = "Tutup"
+	tutup.AnchorPoint = Vector2.new(1, 0)
+	tutup.Position = UDim2.fromScale(0.965, 0.045)
+	tutup.Size = UDim2.fromOffset(44, 44)
+	tutup.BackgroundColor3 = Color3.fromRGB(120, 122, 140)
+	tutup.TextColor3 = PUTIH
+	tutup.Font = Enum.Font.FredokaOne
+	tutup.TextSize = 24
+	tutup.Text = "X"
+	sudut(tutup, UDim.new(0.22, 0))
+	tutup.Parent = panelMisi
+	tutup.Activated:Connect(Kemajuanku.tutupMisi)
+	btn.Activated:Connect(function()
+		panelMisi.Visible = not panelMisi.Visible
+	end)
+	panelMisi.Parent = induk
+	segarkanMisi()
+end
+
+function Kemajuanku.tutupMisi()
+	if panelMisi then
+		panelMisi.Visible = false
+	end
+end
+
+-- Pemberitahuan di atas layar, muncul bergantian
+local gui = Instance.new("ScreenGui")
+gui.Name = "Pemberitahuan"
+gui.ResetOnSpawn = false
+gui.DisplayOrder = 8
+gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
+gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+local kartu = Instance.new("Frame")
+kartu.Name = "Kartu"
+kartu.AnchorPoint = Vector2.new(0.5, 0)
+kartu.Position = UDim2.new(0.5, 0, 0, -90)
+kartu.Size = UDim2.fromOffset(360, 64)
+kartu.BackgroundColor3 = TINTA
+kartu.BorderSizePixel = 0
+kartu.Visible = false
+sudut(kartu, UDim.new(0.25, 0))
+kartu.Parent = gui
+local kartuAtas = label("Atas", UDim2.fromScale(0.05, 0.1), UDim2.fromScale(0.9, 0.44), 26, EMAS, kartu)
+local kartuBawah = label("Bawah", UDim2.fromScale(0.05, 0.56), UDim2.fromScale(0.9, 0.34), 19, PUTIH, kartu)
+
+-- Batang di layar utama digeser keluar selama pemberitahuan tampil supaya tidak bertumpuk
+Kemajuanku.batangLayar = nil :: Frame?
+local function geserBatang(y: number)
+	local b = Kemajuanku.batangLayar
+	if b then
+		TweenService:Create(b, TweenInfo.new(0.25), { Position = UDim2.new(0.5, 0, 0, y) }):Play()
+	end
+end
+
+local antrean: { { atas: string, bawah: string, warna: Color3, mulai: () -> () } } = {}
+local berjalan = false
+local function beriTahu(atas: string, bawah: string, warna: Color3, mulai: () -> ())
+	table.insert(antrean, { atas = atas, bawah = bawah, warna = warna, mulai = mulai })
+	if berjalan then
+		return
+	end
+	berjalan = true
+	geserBatang(-160)
+	while #antrean > 0 do
+		local a = table.remove(antrean, 1) :: any
+		kartuAtas.Text, kartuAtas.TextColor3, kartuBawah.Text = a.atas, a.warna, a.bawah
+		kartu.Visible = true
+		a.mulai()
+		TweenService:Create(kartu, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Position = UDim2.new(0.5, 0, 0, 10) }):Play()
+		task.wait(2.6)
+		TweenService:Create(kartu, TweenInfo.new(0.25), { Position = UDim2.new(0.5, 0, 0, -90) }):Play()
+		task.wait(0.3)
+		kartu.Visible = false
+	end
+	geserBatang(8)
+	berjalan = false
+end
+
+local terima: { [string]: (any) -> () } = {}
+function terima.Profil(d)
+	profil = d
+	for _, segarkan in batang do
+		segarkan(d.iq)
+	end
+	segarkanMisi()
+end
+function terima.Misi(d)
+	beriTahu(`Misi selesai! +{d.iq} IQ`, d.teks, EMAS, function()
+		Suara.main("benar", 1.6)
+	end)
+end
+function terima.Pangkat(d)
+	local p = Kemajuan.Pangkat[d.tingkat]
+	beriTahu(`Naik pangkat: {p.nama}!`, "Jejak warnamu di arena ikut berubah", p.warna:Lerp(PUTIH, 0.5), function()
+		Suara.main("menang")
+		Efek.konfeti(120)
+	end)
+end
+ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Kabar").OnClientEvent:Connect(function(jenis: string, d: any)
+	local f = terima[jenis]
+	if f then
+		f(d)
+	end
+end)
+
+return Kemajuanku
+]]></ProtectedString>
+					<string name="ScriptGuid">{cac10b4c-545c-4268-a288-82aac3fc19be}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">Kemajuanku</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">675f7bb5a09735d00b4252220000096e</UniqueId>
 				</Properties>
 			</Item>
 		</Item>
@@ -83032,6 +83345,10 @@ return {
 	},
 	Solo = { Waktu = 60, HukumanSalah = 3, BenarPerTingkat = 4, Jeda = 0.7 },
 	Duel = { TargetMenang = 3, MaksRonde = 8, WaktuRonde = 15, KunciSalah = 3, Jeda = 2, BonusMenang = 10 },
+	-- Combo solo: tiap 3 benar beruntun bonus IQ naik 1 (maksimal 3), tiap 5 beruntun waktu bertambah (total paling banyak MaksWaktu detik)
+	Combo = { PerBonus = 3, BonusMaks = 3, PerWaktu = 5, TambahWaktu = 3, MaksWaktu = 15 },
+	-- Detik = rata-rata waktu robot menjawab per tingkat. Robot makin cepat kalau pemain menang, makin lambat kalau kalah.
+	Robot = { Nama = "Robot", Detik = { 4.5, 5.5, 7, 8.5 }, Tepat = 0.85, BonusMenang = 5, Ubah = 0.12, Tercepat = 0.5, Terlambat = 1.5 },
 	-- Hue angka dan latar per tingkat (0 sampai 1). Makin dekat, makin susah.
 	Palet = {
 		MerahHijau = {
@@ -83060,6 +83377,71 @@ return {
 					<int64 name="SourceAssetId">-1</int64>
 					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
 					<UniqueId name="UniqueId">66f729e0ac09767a0b41d809000009a6</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="ModuleScript" referent="RBXadd4b01940684d06be40adf579101f9f">
+				<Properties>
+					<Content name="LinkedSource"><null></null></Content>
+					<ProtectedString name="Source"><![CDATA[--!strict
+-- Pangkat dan misi harian. Dipakai server (menghitung) dan client (menampilkan).
+local Kemajuan = {}
+
+export type Pangkat = { nama: string, iq: number, warna: Color3 }
+export type Misi = { kunci: string, teks: string, target: number, iq: number }
+
+Kemajuan.Pangkat = {
+	{ nama = "Pemula", iq = 0, warna = Color3.fromRGB(150, 156, 176) },
+	{ nama = "Mata Jeli", iq = 100, warna = Color3.fromRGB(76, 184, 100) },
+	{ nama = "Mata Tajam", iq = 300, warna = Color3.fromRGB(58, 150, 240) },
+	{ nama = "Pemburu Warna", iq = 800, warna = Color3.fromRGB(150, 92, 232) },
+	{ nama = "Mata Elang", iq = 2000, warna = Color3.fromRGB(240, 130, 40) },
+	{ nama = "Master Warna", iq = 5000, warna = Color3.fromRGB(232, 68, 84) },
+	{ nama = "Legenda", iq = 12000, warna = Color3.fromRGB(246, 196, 48) },
+} :: { Pangkat }
+
+-- Tiap hari dipilih 3 dari daftar ini, sama untuk semua pemain
+local DAFTAR: { Misi } = {
+	{ kunci = "benar", teks = "Jawab 25 soal dengan benar", target = 25, iq = 20 },
+	{ kunci = "solo", teks = "Selesaikan 3 permainan solo", target = 3, iq = 15 },
+	{ kunci = "duel", teks = "Selesaikan 2 duel", target = 2, iq = 15 },
+	{ kunci = "menang", teks = "Menangkan 1 duel", target = 1, iq = 20 },
+	{ kunci = "ahli", teks = "Jawab 3 soal AHLI", target = 3, iq = 25 },
+	{ kunci = "combo", teks = "Capai combo 8 di solo", target = 1, iq = 25 },
+}
+
+function Kemajuan.pangkat(iq: number): number
+	local hasil = 1
+	for i, p in Kemajuan.Pangkat do
+		if iq >= p.iq then
+			hasil = i
+		end
+	end
+	return hasil
+end
+
+-- Hari berganti jam 00.00 WIB
+function Kemajuan.hari(): number
+	return (workspace:GetServerTimeNow() + 7 * 3600) // 86400
+end
+
+function Kemajuan.misi(hari: number): { Misi }
+	local salinan = table.clone(DAFTAR)
+	Random.new(hari):Shuffle(salinan)
+	return { salinan[1], salinan[2], salinan[3] }
+end
+
+return Kemajuan
+]]></ProtectedString>
+					<string name="ScriptGuid">{f75517e5-5695-41c6-b4e6-14262fd152c9}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">Kemajuan</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">675f7bb5a09735d00b42522200000969</UniqueId>
 				</Properties>
 			</Item>
 		</Item>
@@ -83159,6 +83541,32 @@ return {
 					<int64 name="SourceAssetId">-1</int64>
 					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
 					<UniqueId name="UniqueId">66f729e0ac09767a0b41d8090000302a</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="RemoteEvent" referent="RBX450aaf8baee742dcb23819f3035d9e7d">
+				<Properties>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">Kabar</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">675f7bb5a09735d00b42522200000967</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="RemoteEvent" referent="RBX7e1aa6307c764e3fa27e7ab26601b4fe">
+				<Properties>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">LawanRobot</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">675f7bb5a09735d00b42522200000968</UniqueId>
 				</Properties>
 			</Item>
 		</Item>
@@ -83322,15 +83730,26 @@ return Pelat
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 local Pelat = require(script.Parent.Pelat)
 
+export type Ringkasan = { mode: string, robot: boolean, benar: number, ahli: number, combo: number, kabur: boolean }
 export type Alat = {
 	kirim: (pemain: any, jenis: string, data: any) -> (),
-	hadiah: (pemain: any, iq: number, menang: boolean) -> (),
+	-- Mengembalikan rekor solo sebelum permainan ini
+	hadiah: (pemain: any, iq: number, menang: boolean, ringkasan: Ringkasan) -> number?,
 	palet: (pemain: any) -> string,
 	selesai: () -> (),
 }
 
 local Sesi = {}
 Sesi.__index = Sesi
+
+-- Lawan buatan. tempo di atas 1 berarti lebih lambat.
+function Sesi.robot(tempo: number): any
+	return { DisplayName = Config.Robot.Nama, robot = true, tempo = tempo }
+end
+
+local function robot(p: any): boolean
+	return typeof(p) == "table" and p.robot == true
+end
 
 function Sesi.new(mode: string, pemain: { any }, alat: Alat)
 	local self = setmetatable({
@@ -83346,11 +83765,16 @@ function Sesi.new(mode: string, pemain: { any }, alat: Alat)
 		skor = {} :: { [any]: number },
 		iq = {} :: { [any]: number },
 		terkunci = {} :: { [any]: number },
+		ahli = {} :: { [any]: number },
+		combo = 0, -- hanya dipakai di solo
+		comboMaks = 0,
+		waktuBonus = 0,
 		rng = Random.new(),
 	}, Sesi)
 	for _, p in pemain do
 		self.skor[p] = 0
 		self.iq[p] = 0
+		self.ahli[p] = 0
 	end
 	return self
 end
@@ -83420,6 +83844,10 @@ function Sesi.soalBaru(self: any)
 	table.clear(self.terkunci)
 	self.terbuka = true
 	for _, p in self.pemain do
+		if robot(p) then
+			self:giliranRobot(p, ronde, pilihan)
+			continue
+		end
 		local lawan = self:lawan(p)
 		self.alat.kirim(p, "Soal", {
 			mode = self.mode,
@@ -83441,6 +83869,20 @@ function Sesi.soalBaru(self: any)
 	end
 end
 
+function Sesi.giliranRobot(self: any, p: any, ronde: number, pilihan: { number })
+	local detik = Config.Robot.Detik[self.tingkat] * p.tempo * self.rng:NextNumber(0.7, 1.3)
+	task.delay(detik, function()
+		if not self.aktif or not self.terbuka or self.ronde ~= ronde then
+			return
+		end
+		if self.rng:NextNumber() < Config.Robot.Tepat then
+			self:jawab(p, ronde, self.jawaban)
+		else
+			self:giliranRobot(p, ronde, pilihan) -- ragu, coba lagi nanti
+		end
+	end)
+end
+
 function Sesi.jawab(self: any, p: any, ronde: number, angka: number)
 	if not self.aktif or not self.terbuka or ronde ~= self.ronde or self.skor[p] == nil then
 		return
@@ -83452,6 +83894,9 @@ function Sesi.jawab(self: any, p: any, ronde: number, angka: number)
 	if benar then
 		self.skor[p] += 1
 		self.iq[p] += Config.Tingkat[self.tingkat].iq
+		if self.tingkat == #Config.Tingkat then
+			self.ahli[p] += 1
+		end
 	end
 	if self.mode == "Duel" then
 		if benar then
@@ -83464,14 +83909,26 @@ function Sesi.jawab(self: any, p: any, ronde: number, angka: number)
 		return
 	end
 	self.terbuka = false
-	if not benar then
+	local bonus, tambahWaktu = 0, 0
+	if benar then
+		self.combo += 1
+		self.comboMaks = math.max(self.comboMaks, self.combo)
+		bonus = math.min(Config.Combo.BonusMaks, self.combo // Config.Combo.PerBonus)
+		self.iq[p] += bonus
+		if self.combo % Config.Combo.PerWaktu == 0 then
+			tambahWaktu = math.min(Config.Combo.TambahWaktu, Config.Combo.MaksWaktu - self.waktuBonus)
+			self.waktuBonus += tambahWaktu
+			self.batas += tambahWaktu
+		end
+	else
+		self.combo = 0
 		self.batas -= Config.Solo.HukumanSalah
 		self:jagaWaktuSolo()
 		if not self.aktif then
 			return
 		end
 	end
-	self.alat.kirim(p, "HasilRonde", { benar = benar, jawaban = self.jawaban, skor = self.skor[p], batas = self.batas })
+	self.alat.kirim(p, "HasilRonde", { benar = benar, jawaban = self.jawaban, skor = self.skor[p], batas = self.batas, combo = self.combo, iq = Config.Tingkat[self.tingkat].iq + bonus, tambahWaktu = tambahWaktu })
 	task.delay(Config.Solo.Jeda, function()
 		if self.aktif and sekarang() >= self.batas then
 			self:tamat(nil)
@@ -83514,14 +83971,22 @@ function Sesi.tamat(self: any, pemenang: any, kabur: any)
 	self.aktif = false
 	self.terbuka = false
 	for _, p in self.pemain do
-		if p == kabur and self.mode == "Duel" then
+		if robot(p) or (p == kabur and self.mode == "Duel") then
 			continue
 		end
 		local menang = pemenang == p
-		local iq = self.iq[p] + (if menang then Config.Duel.BonusMenang else 0)
-		self.alat.hadiah(p, iq, menang)
+		local lawan = self:lawan(p)
+		local bonus = if robot(lawan) then Config.Robot.BonusMenang else Config.Duel.BonusMenang
+		local iq = self.iq[p] + (if menang then bonus else 0)
+		local rekor = self.alat.hadiah(p, iq, menang, {
+			mode = self.mode,
+			robot = robot(lawan),
+			benar = self.skor[p],
+			ahli = self.ahli[p],
+			combo = self.comboMaks,
+			kabur = p == kabur,
+		})
 		if p ~= kabur then
-			local lawan = self:lawan(p)
 			self.alat.kirim(p, "Selesai", {
 				mode = self.mode,
 				menang = menang,
@@ -83530,6 +83995,8 @@ function Sesi.tamat(self: any, pemenang: any, kabur: any)
 				skor = self.skor[p],
 				skorLawan = if lawan then self.skor[lawan] else nil,
 				iq = iq,
+				rekor = rekor,
+				combo = self.comboMaks,
 			})
 		end
 	end
@@ -83565,10 +84032,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Sesi = require(script.Parent.Sesi)
 local Data = require(script.Parent.Data)
+local Lencana = require(script.Parent.Lencana)
+local Kemajuan = require(ReplicatedStorage.Shared.Kemajuan)
 local data = Data.new()
 local Remotes = ReplicatedStorage.Remotes
 
-type Meja = { mode: string, pusat: Vector3, kursi: { Seat }, duduk: { [Seat]: Player }, siap: { [Player]: boolean }, sesi: any }
+type Meja = { mode: string, pusat: Vector3, kursi: { Seat }, duduk: { [Seat]: Player }, siap: { [Player]: boolean }, sesi: any, robot: boolean }
 local mejaPemain: { [Player]: Meja } = {}
 
 local function kirim(p: Player, jenis: string, data: any)
@@ -83577,16 +84046,72 @@ local function kirim(p: Player, jenis: string, data: any)
 	end
 end
 
-local function cobaMulai(meja: Meja)
+local tempoRobot: { [Player]: number } = {}
+
+local function kirimProfil(p: Player)
+	local isi = data:lihat(p)
+	local hari = Kemajuan.hari()
+	local misi = if isi.misi.hari == hari then isi.misi else { maju = {}, selesai = {} }
+	if p.Parent == Players then
+		Remotes.Kabar:FireClient(p, "Profil", { iq = isi.IQ, rekor = isi.Rekor, hari = hari, maju = misi.maju, selesai = misi.selesai })
+	end
+end
+
+-- Semua akibat dari satu permainan: IQ, rekor, misi, dan pangkat
+local function hadiah(p: Player, meja: Meja, iq: number, menang: boolean, r: Sesi.Ringkasan): number?
+	local sebelum = data:lihat(p)
+	local pangkatLama = Kemajuan.pangkat(sebelum.IQ)
+	data:tambah(p, iq, if menang and not r.robot then 1 else 0)
+	if r.mode == "Solo" then
+		data:rekor(p, r.benar)
+	end
+	if r.robot then
+		local k = Config.Robot
+		tempoRobot[p] = math.clamp((tempoRobot[p] or 1) * (if menang then 1 - k.Ubah else 1 + k.Ubah), k.Tercepat, k.Terlambat)
+	end
+	local hari = Kemajuan.hari()
+	local selesai = data:misi(p, hari, Kemajuan.misi(hari), {
+		benar = r.benar,
+		ahli = r.ahli,
+		solo = if r.mode == "Solo" and not r.kabur then 1 else 0,
+		duel = if r.mode == "Duel" then 1 else 0,
+		menang = if menang then 1 else 0,
+		combo = if r.combo >= 8 then 1 else 0,
+	})
+	if p.Parent == Players then
+		for _, m in selesai do
+			Remotes.Kabar:FireClient(p, "Misi", { teks = m.teks, iq = m.iq })
+		end
+		local pangkat = Kemajuan.pangkat(data:lihat(p).IQ)
+		if pangkat > pangkatLama and data:sudahDimuat(p) then
+			Remotes.Kabar:FireClient(p, "Pangkat", { tingkat = pangkat })
+			Remotes.Perayaan:FireAllClients(meja.pusat)
+		elseif menang and not r.robot then
+			Remotes.Perayaan:FireAllClients(meja.pusat)
+		end
+	end
+	return if r.mode == "Solo" and data:sudahDimuat(p) then sebelum.Rekor else nil
+end
+
+local cobaMulai: (meja: Meja, denganRobot: boolean?) -> ()
+function cobaMulai(meja: Meja, denganRobot: boolean?)
 	if meja.sesi then
+		for p in meja.siap do
+			kirim(p, "Menunggu", { sibuk = true })
+		end
 		return
 	end
-	local pemain: { Player } = {}
+	local pemain: { any } = {}
 	for _, kursi in meja.kursi do
 		local p = meja.duduk[kursi]
 		if p and meja.siap[p] then
 			table.insert(pemain, p)
 		end
+	end
+	meja.robot = false
+	if denganRobot and meja.mode == "Duel" and #pemain == 1 then
+		meja.robot = true
+		table.insert(pemain, Sesi.robot(tempoRobot[pemain[1]] or 1))
 	end
 	if #pemain < #meja.kursi then
 		for _, p in pemain do
@@ -83600,14 +84125,14 @@ local function cobaMulai(meja: Meja)
 		palet = function(p: Player): string
 			return (p:GetAttribute("Palet") :: string?) or "MerahHijau"
 		end,
-		hadiah = function(p: Player, iq: number, menang: boolean)
-			data:tambah(p, iq, if menang then 1 else 0)
-			if menang then
-				Remotes.Perayaan:FireAllClients(meja.pusat)
-			end
+		hadiah = function(p: Player, iq: number, menang: boolean, r: Sesi.Ringkasan): number?
+			return hadiah(p, meja, iq, menang, r)
 		end,
 		selesai = function()
 			meja.sesi = nil
+			if next(meja.siap) then
+				cobaMulai(meja) -- ada yang duduk menunggu selama duel lawan robot
+			end
 		end,
 	})
 	meja.sesi = sesi
@@ -83625,7 +84150,8 @@ local function berdiri(meja: Meja, kursi: Seat)
 		mejaPemain[p] = nil
 	end
 	kirim(p, "Tutup", nil)
-	if meja.sesi then
+	-- Yang hanya duduk menunggu boleh pergi tanpa menghentikan permainan orang lain
+	if meja.sesi and meja.sesi.skor[p] then
 		meja.sesi:keluar(p)
 	end
 end
@@ -83637,7 +84163,7 @@ local function pasang(model: Instance)
 			table.insert(kursi, anak)
 		end
 	end
-	local meja: Meja = { mode = model:GetAttribute("Mode") :: string, pusat = (model :: Model):GetPivot().Position, kursi = kursi, duduk = {}, siap = {}, sesi = nil }
+	local meja: Meja = { mode = model:GetAttribute("Mode") :: string, pusat = (model :: Model):GetPivot().Position, kursi = kursi, duduk = {}, siap = {}, sesi = nil, robot = false }
 	for _, k in kursi do
 		k:GetPropertyChangedSignal("Occupant"):Connect(function()
 			local humanoid = k.Occupant
@@ -83667,17 +84193,34 @@ local function masuk(p: Player)
 	local papan = Instance.new("Folder")
 	papan.Name = "leaderstats"
 	local angka: { [string]: IntValue } = {}
-	for _, nama in { "IQ", "Menang" } do
+	for _, nama in { "IQ", "Menang", "Rekor" } do
 		local nilai = Instance.new("IntValue")
 		nilai.Name = nama
 		nilai.Parent = papan
 		angka[nama] = nilai
 	end
 	papan.Parent = p
+	local tingkat = 1
+	local function pasangLencana()
+		if p.Character then
+			Lencana.pasang(p.Character, tingkat)
+		end
+	end
+	p.CharacterAdded:Connect(pasangLencana)
+	p.CharacterAppearanceLoaded:Connect(pasangLencana)
+	task.spawn(pasangLencana)
 	data:masuk(p, function(kini)
 		angka.IQ.Value = kini.IQ
 		angka.Menang.Value = kini.Menang
+		angka.Rekor.Value = kini.Rekor
+		local baru = Kemajuan.pangkat(kini.IQ)
+		if baru ~= tingkat then
+			tingkat = baru
+			task.spawn(pasangLencana)
+		end
+		kirimProfil(p)
 	end)
+	kirimProfil(p)
 end
 Players.PlayerAdded:Connect(masuk)
 for _, p in Players:GetPlayers() do
@@ -83694,6 +84237,7 @@ Players.PlayerRemoving:Connect(function(p: Player)
 			end
 		end
 	end
+	tempoRobot[p] = nil
 	data:keluar(p) -- terakhir, supaya IQ dari permainan yang ditinggal ikut tersimpan
 end)
 
@@ -83718,7 +84262,15 @@ Remotes.MainLagi.OnServerEvent:Connect(function(p: Player)
 	local meja = mejaPemain[p]
 	if meja and not meja.sesi and not meja.siap[p] then
 		meja.siap[p] = true
-		cobaMulai(meja)
+		-- Setelah melawan robot, langsung lawan robot lagi kecuali ada orang lain di meja
+		cobaMulai(meja, meja.robot)
+	end
+end)
+
+Remotes.LawanRobot.OnServerEvent:Connect(function(p: Player)
+	local meja = mejaPemain[p]
+	if meja and not meja.sesi and meja.siap[p] then
+		cobaMulai(meja, true)
 	end
 end)
 
@@ -83755,7 +84307,7 @@ end)
 			<Properties>
 				<Content name="LinkedSource"><null></null></Content>
 				<ProtectedString name="Source"><![CDATA[--!strict
--- Menyimpan IQ dan Menang secara permanen.
+-- Menyimpan IQ, Menang, Rekor, dan misi harian secara permanen.
 -- Yang dikirim ke DataStore selalu TAMBAHANNYA (+5 IQ), bukan totalnya. Jadi gagal muat atau
 -- pindah server tidak pernah menimpa data lama. Kalau nanti IQ bisa dibelanjakan (berkurang),
 -- cara ini tidak cukup: pakai kunci sesi, misalnya lewat ProfileStore.
@@ -83763,19 +84315,20 @@ local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
 local RunService = game:GetService("RunService")
 
-local VERSI = 1
+local VERSI = 2
 local PERCOBAAN = 5
 
-export type Angka = { IQ: number, Menang: number }
+export type Misi = { hari: number, maju: { [string]: number }, selesai: { [string]: boolean } }
+export type Isi = { IQ: number, Menang: number, Rekor: number, misi: Misi }
 type Profil = {
 	kunci: string,
 	userId: number,
-	total: Angka, -- yang sudah pasti ada di DataStore
-	baru: Angka, -- yang didapat di sini dan belum tersimpan
+	total: Isi, -- yang sudah pasti ada di DataStore
+	baru: Isi, -- yang didapat di sini dan belum tersimpan
 	dimuat: boolean,
 	sibuk: boolean,
 	aktif: boolean,
-	berubah: (Angka) -> (),
+	berubah: (Isi) -> (),
 }
 
 local Data = {}
@@ -83785,34 +84338,89 @@ local function bersih(x: any): number
 	return if typeof(x) == "number" and x == x and x >= 0 and x < 2 ^ 53 then math.floor(x) else 0
 end
 
-local function baca(isi: any): Angka
-	if typeof(isi) ~= "table" then
-		return { IQ = 0, Menang = 0 }
-	end
-	return { IQ = bersih(isi.IQ), Menang = bersih(isi.Menang) }
+local function misiKosong(hari: number): Misi
+	return { hari = hari, maju = {}, selesai = {} }
 end
 
-local function bukaStore(): any
-	if game.GameId == 0 then
-		warn("[Data] Game belum dipublish: IQ dan Menang belum bisa disimpan permanen.")
-		return nil
+local function kosong(): Isi
+	return { IQ = 0, Menang = 0, Rekor = 0, misi = misiKosong(0) }
+end
+
+-- Data dari DataStore bisa versi lama atau rusak, jadi tiap bagian diperiksa. Selalu berupa salinan baru.
+local function baca(isi: any): Isi
+	local hasil = kosong()
+	if typeof(isi) ~= "table" then
+		return hasil
 	end
-	-- Tes di Studio memakai data terpisah supaya tidak mencampuri data pemain asli
-	local nama = if RunService:IsStudio() then "PemainStudio" else "Pemain"
-	local ok, hasil = pcall(function()
-		return DataStoreService:GetDataStore(nama)
-	end)
-	if not ok then
-		warn(`[Data] DataStore tidak bisa dibuka: {hasil}`)
-		return nil
+	hasil.IQ, hasil.Menang, hasil.Rekor = bersih(isi.IQ), bersih(isi.Menang), bersih(isi.Rekor)
+	local m = isi.misi
+	if typeof(m) == "table" then
+		hasil.misi.hari = bersih(m.hari)
+		if typeof(m.maju) == "table" then
+			for k, n in m.maju do
+				hasil.misi.maju[k] = bersih(n)
+			end
+		end
+		if typeof(m.selesai) == "table" then
+			for k, ya in m.selesai do
+				hasil.misi.selesai[k] = ya == true
+			end
+		end
 	end
 	return hasil
 end
 
-function Data.new(store: any?, opsi: { jeda: number?, otomatis: number? }?)
+-- Satu-satunya aturan penggabungan, dipakai untuk tampilan dan untuk penyimpanan
+local function gabung(lama: Isi, baru: Isi): Isi
+	local hasil = baca(lama)
+	hasil.IQ += baru.IQ
+	hasil.Menang += baru.Menang
+	hasil.Rekor = math.max(hasil.Rekor, baru.Rekor)
+	if baru.misi.hari > hasil.misi.hari then
+		hasil.misi = misiKosong(baru.misi.hari)
+	end
+	if baru.misi.hari == hasil.misi.hari then
+		for k, n in baru.misi.maju do
+			hasil.misi.maju[k] = (hasil.misi.maju[k] or 0) + n
+		end
+		for k, ya in baru.misi.selesai do
+			hasil.misi.selesai[k] = ya or hasil.misi.selesai[k]
+		end
+	end
+	return hasil
+end
+
+local function adaBaru(p: Profil): boolean
+	return p.baru.IQ > 0 or p.baru.Menang > 0 or p.baru.Rekor > p.total.Rekor or next(p.baru.misi.maju) ~= nil
+end
+
+local function bukaStore(): (any, any)
+	if game.GameId == 0 then
+		warn("[Data] Game belum dipublish: IQ dan Menang belum bisa disimpan permanen.")
+		return nil, nil
+	end
+	-- Tes di Studio memakai data terpisah supaya tidak mencampuri data pemain asli
+	local akhiran = if RunService:IsStudio() then "Studio" else ""
+	local ok, store, juara = pcall(function()
+		return DataStoreService:GetDataStore("Pemain" .. akhiran), DataStoreService:GetOrderedDataStore("JuaraIQ" .. akhiran)
+	end)
+	if not ok then
+		warn(`[Data] DataStore tidak bisa dibuka: {store}`)
+		return nil, nil
+	end
+	return store, juara
+end
+
+-- juara: OrderedDataStore untuk papan peringkat Friends dan Global (didaftarkan di Creator Hub)
+function Data.new(store: any?, opsi: { jeda: number?, otomatis: number?, juara: any? }?)
 	local o: any = opsi or {}
+	local asli, juara = store, o.juara
+	if not asli then
+		asli, juara = bukaStore()
+	end
 	return setmetatable({
-		store = store or bukaStore(),
+		store = asli,
+		juara = juara,
 		jeda = o.jeda or 1,
 		otomatis = o.otomatis or 60,
 		profil = {} :: { [any]: Profil },
@@ -83837,7 +84445,25 @@ function Data.coba(self: any, nama: string, f: () -> any): (boolean, any)
 end
 
 local function kabari(p: Profil)
-	p.berubah({ IQ = p.total.IQ + p.baru.IQ, Menang = p.total.Menang + p.baru.Menang })
+	p.berubah(gabung(p.total, p.baru))
+end
+
+-- Kalau gagal tidak diulang: penyimpanan berikutnya akan membetulkannya
+function Data.tulisJuara(self: any, p: Profil)
+	if not self.juara then
+		return
+	end
+	local iq = p.total.IQ
+	task.spawn(function()
+		local ok, e = pcall(function()
+			self.juara:UpdateAsync(tostring(p.userId), function(lama: any)
+				return math.max(bersih(lama), iq)
+			end)
+		end)
+		if not ok then
+			warn(`[Data] Papan juara gagal ditulis: {e}`)
+		end
+	end)
 end
 
 function Data.muat(self: any, p: Profil)
@@ -83852,6 +84478,7 @@ function Data.muat(self: any, p: Profil)
 		p.total = baca(isi)
 		p.dimuat = true
 		kabari(p)
+		self:tulisJuara(p)
 	end
 	p.sibuk = false
 end
@@ -83860,21 +84487,20 @@ function Data.simpan(self: any, p: Profil): boolean
 	while p.sibuk do
 		task.wait(0.1)
 	end
-	if p.baru.IQ == 0 and p.baru.Menang == 0 then
+	if not adaBaru(p) then
 		return true
 	end
 	p.sibuk = true
-	local kirim: Angka = { IQ = p.baru.IQ, Menang = p.baru.Menang }
+	local kirim = baca(p.baru)
 	-- Kalau server Roblox sudah menyimpan tapi balasannya hilang, percobaan ulang tidak menambah dua kali
 	local tanda = HttpService:GenerateGUID(false)
 	local ok, isi = self:coba("Simpan " .. p.kunci, function()
 		local hasil = self.store:UpdateAsync(p.kunci, function(lama: any, info: any)
 			local data = if typeof(lama) == "table" then lama else {}
 			if data.tanda ~= tanda then
-				local kini = baca(data)
-				data.IQ = kini.IQ + kirim.IQ
-				data.Menang = kini.Menang + kirim.Menang
-				data.versi = data.versi or VERSI
+				local kini = gabung(baca(data), kirim)
+				data.IQ, data.Menang, data.Rekor, data.misi = kini.IQ, kini.Menang, kini.Rekor, kini.misi
+				data.versi = math.max(bersih(data.versi), VERSI)
 				data.tanda = tanda
 			end
 			return data, { p.userId }, if info then info:GetMetadata() else nil
@@ -83884,21 +84510,28 @@ function Data.simpan(self: any, p: Profil): boolean
 	if ok then
 		p.baru.IQ -= kirim.IQ
 		p.baru.Menang -= kirim.Menang
+		if p.baru.misi.hari == kirim.misi.hari then
+			for k, n in kirim.misi.maju do
+				local sisa = (p.baru.misi.maju[k] or 0) - n
+				p.baru.misi.maju[k] = if sisa > 0 then sisa else nil
+			end
+		end
 		p.total = baca(isi)
 		p.dimuat = true
 		kabari(p)
+		self:tulisJuara(p)
 	end
 	p.sibuk = false
 	return ok
 end
 
-function Data.masuk(self: any, pemain: any, berubah: (Angka) -> ())
+function Data.masuk(self: any, pemain: any, berubah: (Isi) -> ())
 	local p: Profil = {
 		kunci = "User_" .. pemain.UserId,
 		userId = pemain.UserId,
-		total = { IQ = 0, Menang = 0 },
-		baru = { IQ = 0, Menang = 0 },
-		dimuat = false,
+		total = kosong(),
+		baru = kosong(),
+		dimuat = self.store == nil,
 		sibuk = false,
 		aktif = true,
 		berubah = berubah,
@@ -83919,6 +84552,16 @@ function Data.masuk(self: any, pemain: any, berubah: (Angka) -> ())
 	end)
 end
 
+function Data.sudahDimuat(self: any, pemain: any): boolean
+	local p: Profil? = self.profil[pemain]
+	return p ~= nil and p.dimuat
+end
+
+function Data.lihat(self: any, pemain: any): Isi
+	local p: Profil? = self.profil[pemain]
+	return if p then gabung(p.total, p.baru) else kosong()
+end
+
 function Data.tambah(self: any, pemain: any, iq: number, menang: number)
 	local p: Profil? = self.profil[pemain]
 	if p then
@@ -83926,6 +84569,45 @@ function Data.tambah(self: any, pemain: any, iq: number, menang: number)
 		p.baru.Menang += menang
 		kabari(p)
 	end
+end
+
+function Data.rekor(self: any, pemain: any, skor: number)
+	local p: Profil? = self.profil[pemain]
+	if p and skor > p.baru.Rekor then
+		p.baru.Rekor = skor
+		kabari(p)
+	end
+end
+
+-- Menambah kemajuan misi hari ini dan langsung memberi IQ untuk misi yang baru selesai.
+-- Sebelum data lama termuat, kemajuan hanya dicatat supaya hadiah tidak terbagi dua kali.
+function Data.misi(self: any, pemain: any, hari: number, daftar: { any }, tambahan: { [string]: number }): { any }
+	local p: Profil? = self.profil[pemain]
+	local selesai = {}
+	if not p then
+		return selesai
+	end
+	if p.baru.misi.hari ~= hari then
+		p.baru.misi = misiKosong(hari)
+	end
+	for _, m in daftar do
+		local n = tambahan[m.kunci] or 0
+		if n > 0 then
+			p.baru.misi.maju[m.kunci] = (p.baru.misi.maju[m.kunci] or 0) + n
+		end
+	end
+	if p.dimuat then
+		local kini = gabung(p.total, p.baru).misi
+		for _, m in daftar do
+			if kini.hari == hari and not kini.selesai[m.kunci] and (kini.maju[m.kunci] or 0) >= m.target then
+				p.baru.misi.selesai[m.kunci] = true
+				p.baru.IQ += m.iq
+				table.insert(selesai, m)
+			end
+		end
+	end
+	kabari(p)
+	return selesai
 end
 
 function Data.keluar(self: any, pemain: any)
@@ -83972,6 +84654,80 @@ return Data
 				<int64 name="SourceAssetId">-1</int64>
 				<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
 				<UniqueId name="UniqueId">66f729e0ac09767a0b41d80900005fef</UniqueId>
+			</Properties>
+		</Item>
+		<Item class="ModuleScript" referent="RBX7d421d424e1e43e4ac34c5e5493fae61">
+			<Properties>
+				<Content name="LinkedSource"><null></null></Content>
+				<ProtectedString name="Source"><![CDATA[--!strict
+-- Nama pangkat di atas kepala dan jejak warna di belakang pemain (mulai pangkat kedua).
+local Kemajuan = require(game:GetService("ReplicatedStorage").Shared.Kemajuan)
+
+local Lencana = {}
+
+function Lencana.pasang(karakter: Model, tingkat: number)
+	-- Dipasang di badan utama, karena kepala bisa diganti Roblox saat avatar selesai dimuat
+	local akar = karakter:WaitForChild("HumanoidRootPart", 10) :: BasePart?
+	if not akar then
+		return
+	end
+	local pangkat = Kemajuan.Pangkat[tingkat]
+	for _, nama in { "Pangkat", "JejakAtas", "JejakBawah", "Jejak" } do
+		local lama = akar:FindFirstChild(nama)
+		if lama then
+			lama:Destroy()
+		end
+	end
+
+	local papan = Instance.new("BillboardGui")
+	papan.Name = "Pangkat"
+	papan.Size = UDim2.fromScale(6, 0.9)
+	papan.StudsOffsetWorldSpace = Vector3.new(0, 4.4, 0)
+	papan.MaxDistance = 70
+	papan.LightInfluence = 0
+	local teks = Instance.new("TextLabel")
+	teks.Size = UDim2.fromScale(1, 1)
+	teks.BackgroundTransparency = 1
+	teks.Text = pangkat.nama
+	teks.TextColor3 = pangkat.warna
+	teks.Font = Enum.Font.FredokaOne
+	teks.TextScaled = true
+	teks.Parent = papan
+	local garis = Instance.new("UIStroke")
+	garis.Thickness = 2
+	garis.Color = Color3.fromRGB(30, 32, 62)
+	garis.Parent = teks
+	papan.Parent = akar
+
+	if tingkat < 2 then
+		return
+	end
+	local atas, bawah = Instance.new("Attachment"), Instance.new("Attachment")
+	atas.Name, bawah.Name = "JejakAtas", "JejakBawah"
+	atas.Position, bawah.Position = Vector3.new(0, 0.7, 0.4), Vector3.new(0, -0.9, 0.4)
+	atas.Parent, bawah.Parent = akar, akar
+	local jejak = Instance.new("Trail")
+	jejak.Name = "Jejak"
+	jejak.Attachment0, jejak.Attachment1 = atas, bawah
+	jejak.Lifetime = 0.25 + tingkat * 0.08
+	jejak.Color = ColorSequence.new(pangkat.warna)
+	jejak.Transparency = NumberSequence.new(0.35, 1)
+	jejak.LightEmission = 0.4
+	jejak.Parent = akar
+end
+
+return Lencana
+]]></ProtectedString>
+				<string name="ScriptGuid">{f3c7b7f0-4d86-43e3-baaf-5c1209699ba3}</string>
+				<BinaryString name="AttributesSerialize"></BinaryString>
+				<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+				<bool name="DefinesCapabilities">false</bool>
+				<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+				<string name="Name">Lencana</string>
+				<BinaryString name="SerializedOverrides"></BinaryString>
+				<int64 name="SourceAssetId">-1</int64>
+				<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+				<UniqueId name="UniqueId">675f7bb5a09735d00b4252220000096c</UniqueId>
 			</Properties>
 		</Item>
 	</Item>
@@ -84038,7 +84794,7 @@ return Data
 				<B>0.5</B>
 			</Color3>
 			<float name="AmbientOcclusionIntensity">1</float>
-			<float name="Brightness">2.20000005</float>
+			<float name="Brightness">3.13515282</float>
 			<Color3 name="ColorShift_Bottom">
 				<R>0</R>
 				<G>0</G>
@@ -84072,9 +84828,12 @@ return Data
 			<bool name="Outlines">true</bool>
 			<bool name="PrioritizeLightingQuality">false</bool>
 			<float name="ShadowSoftness">0.5</float>
-			<token name="Technology">2</token>
+			<token name="Technology">1</token>
 			<string name="TimeOfDay">14:30:00</string>
-			<BinaryString name="AttributesSerialize">AQAAACYAAABSQlhfTGlnaHRpbmdUZWNobm9sb2d5VW5pZmllZE1pZ3JhdGlvbgMB</BinaryString>
+			<BinaryString name="AttributesSerialize"><![CDATA[BQAAABQAAABSQlhfQmFja3VwQnJpZ2h0bmVzcwXNzAxAHgAAAFJCWF9CYWNrdXBFeHBvc3Vy
+ZUNvbXBlbnNhdGlvbgUAAAAAIQAAAFJCWF9MaWdodGluZ0NvbXBhdGliaWxpdHlNaWdyYXRl
+ZAMBJgAAAFJCWF9MaWdodGluZ1RlY2hub2xvZ3lVbmlmaWVkTWlncmF0aW9uAwEgAAAAUkJY
+X09yaWdpbmFsVGVjaG5vbG9neU9uRmlsZUxvYWQEAgAAAA==]]></BinaryString>
 			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
 			<bool name="DefinesCapabilities">false</bool>
 			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
@@ -84189,6 +84948,21 @@ return Data
 				<int64 name="SourceAssetId">-1</int64>
 				<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
 				<UniqueId name="UniqueId">66f729e0ac09767a0b41d80900002e91</UniqueId>
+			</Properties>
+		</Item>
+		<Item class="ColorGradingEffect" referent="RBXd7e52df9785c4334aa820764d9212213">
+			<Properties>
+				<token name="TonemapperPreset">1</token>
+				<bool name="Enabled">true</bool>
+				<BinaryString name="AttributesSerialize"></BinaryString>
+				<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+				<bool name="DefinesCapabilities">false</bool>
+				<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+				<string name="Name">ColorGrading</string>
+				<BinaryString name="SerializedOverrides"></BinaryString>
+				<int64 name="SourceAssetId">-1</int64>
+				<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+				<UniqueId name="UniqueId">675f7bb5a09735d00b42522200000427</UniqueId>
 			</Properties>
 		</Item>
 	</Item>
